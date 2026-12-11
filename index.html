@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fearless War Room — Bo5 Fearless Draft Series Planner</title>
+<meta name="description" content="Plan a whole Fearless Draft series as one budget: picks lock for the series, bans reset every game. Monte Carlo simulation, explainable recommendations, CSV import/export.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>⚔️ Fearless War Room</h1>
+    <p class="tagline">A Bo5 Fearless Draft is five games spending one budget. Plan the whole series before game 1.</p>
+  </div>
+  <div class="scoreboard" aria-label="Series score">
+    <div class="score us"><span class="score-label">US</span><span id="score-us" class="score-num">0</span></div>
+    <div class="score-sep">—</div>
+    <div class="score opp"><span id="score-opp" class="score-num">0</span><span class="score-label">OPP</span></div>
+  </div>
+</header>
+
+<div class="banner" role="note">
+  <strong>Synthetic demo data.</strong> The 60 bundled champions are invented codenames with invented
+  numbers — not real champions, players, or teams, and no game artwork or trademarks are used.
+  Import your own scouting CSV below to plan with real names and your own ratings.
+</div>
+
+<section class="controls card" aria-label="Series controls">
+  <label>Format
+    <select id="format">
+      <option value="3" selected>Best of 5</option>
+      <option value="2">Best of 3</option>
+    </select>
+  </label>
+  <label>Game 1 side (us)
+    <select id="first-side">
+      <option value="blue" selected>Blue</option>
+      <option value="red">Red</option>
+    </select>
+  </label>
+  <button id="reset-series" type="button">↺ Reset series</button>
+  <button id="auto-draft" type="button">🤖 Auto-draft this game</button>
+  <button id="undo" type="button">⟲ Undo last action</button>
+  <span id="series-status" class="status" role="status"></span>
+</section>
+
+<main class="layout">
+  <section class="card draft-card" aria-label="Draft board">
+    <h2 id="draft-title">Game 1 draft</h2>
+    <p id="turn-indicator" class="turn"></p>
+    <div class="draft-columns">
+      <div>
+        <h3 class="blue">Blue <span id="blue-who" class="who"></span></h3>
+        <ol id="blue-actions" class="actions"></ol>
+      </div>
+      <div>
+        <h3 class="red">Red <span id="red-who" class="who"></span></h3>
+        <ol id="red-actions" class="actions"></ol>
+      </div>
+    </div>
+    <div id="game-result" class="game-result" hidden>
+      <p id="game-winprob"></p>
+      <div class="row">
+        <button id="record-us" type="button">Record: we won</button>
+        <button id="record-opp" type="button">Record: opponent won</button>
+        <button id="simulate-game" type="button">🎲 Simulate this game</button>
+      </div>
+    </div>
+    <h3>Series history</h3>
+    <ol id="history" class="history"><li class="muted">No games recorded yet. Picks from finished games lock for the whole series; bans come back.</li></ol>
+  </section>
+
+  <section class="card" aria-label="Recommendations">
+    <h2>Explainable recommendations</h2>
+    <p class="muted small">Every suggestion shows its reason chain: value now, future cost of spending a scarce champion early, and whether a ban actually buys more than one game.</p>
+    <ol id="recommendations" class="recs"></ol>
+    <h3>Model weights</h3>
+    <div class="weights">
+      <label>Comfort <input type="range" id="w-comfort" min="0" max="100" value="55"><span id="w-comfort-v"></span></label>
+      <label>Strength <input type="range" id="w-strength" min="0" max="100" value="45"><span id="w-strength-v"></span></label>
+      <label>Future cost <input type="range" id="w-future" min="0" max="100" value="35"><span id="w-future-v"></span></label>
+      <label>Blue-side edge <input type="range" id="w-side" min="0" max="30" value="6"><span id="w-side-v"></span></label>
+    </div>
+  </section>
+
+  <section class="card pool-card" aria-label="Champion pool">
+    <h2>Champion pool <span class="muted small" id="pool-source">(synthetic codenames)</span></h2>
+    <div class="row">
+      <input type="search" id="pool-search" placeholder="Search name…" aria-label="Search champions">
+      <select id="pool-role" aria-label="Filter by role">
+        <option value="">All roles</option>
+      </select>
+      <label class="check"><input type="checkbox" id="pool-available-only"> Available only</label>
+    </div>
+    <p class="legend small">
+      <span class="chip available">available</span>
+      <span class="chip locked">🔒 locked (picked earlier — Fearless)</span>
+      <span class="chip banned">🚫 banned this game only</span>
+      <span class="chip rolefilled">role already filled</span>
+    </p>
+    <div id="pool" class="pool"></div>
+  </section>
+
+  <section class="card" aria-label="Pool depth budget">
+    <h2>Pool-depth budget</h2>
+    <p class="muted small">Remaining depth per role. A full-length series consumes 10 distinct picks per role (Bo5) — watch roles turn thin before game 5 does it for you.</p>
+    <div id="depth"></div>
+  </section>
+
+  <section class="card sim-card" aria-label="Monte Carlo simulation">
+    <h2>Monte Carlo series simulation</h2>
+    <p class="muted small">Simulates the rest of the series with Fearless locking, per-game bans, and weighted pick sampling. Same seed ⇒ same result, so a coach can reproduce and argue with the numbers.</p>
+    <div class="row">
+      <label>Iterations
+        <input type="number" id="sim-iterations" value="100000" min="1000" max="500000" step="1000">
+      </label>
+      <label>Seed <input type="number" id="sim-seed" value="42"></label>
+      <button id="run-sim" type="button">▶ Run simulation</button>
+      <span id="sim-timing" class="muted small"></span>
+    </div>
+    <div id="sim-results" aria-live="polite">
+      <p class="muted">Not run yet. Default is 100,000 simulated series.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Import and export">
+    <h2>Your data: CSV import / export</h2>
+    <p class="small">Columns: <code>name,role,strength,our_comfort,opp_comfort,early,scaling</code> — numbers 0–100, role one of Top/Jungle/Mid/Bot/Support. Invalid files are rejected whole, with line-by-line errors; your current pool is never half-replaced.</p>
+    <div class="row">
+      <label class="file-btn">📥 Import champions CSV
+        <input type="file" id="import-file" accept=".csv,text/csv" hidden>
+      </label>
+      <button id="export-champions" type="button">📤 Export champions CSV</button>
+      <button id="export-plan" type="button">📤 Export series plan CSV</button>
+      <button id="export-json" type="button">📤 Export full report JSON</button>
+      <button id="restore-synthetic" type="button">Restore synthetic pool</button>
+    </div>
+    <div id="import-messages" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Fearless War Room — an independent fan-made planning tool. Not affiliated with or endorsed by
+  Riot Games, Cloud9, or JetBrains. Contains no Riot artwork, champion names, or trademarks; bundled
+  data is synthetic. Model assumptions and limits: see <code>METHODOLOGY.md</code> in the repository.</p>
+</footer>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

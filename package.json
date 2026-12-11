@@ -1,0 +1,11 @@
+{
+  "name": "fearless-war-room",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bo5 Fearless Draft series planner: locking rules, explainable recommendations, Monte Carlo simulation, CSV import/export. Zero dependencies.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "serve": "python3 -m http.server 8000"
+  }
+}
